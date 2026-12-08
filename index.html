@@ -104,6 +104,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;tou
 #sTitle .menu{position:absolute;left:0;right:0;top:490px;display:flex;flex-direction:column;gap:16px}
 #sTitle .row2{display:flex;gap:12px;justify-content:center}
 #sTitle .row2 .btn{margin:0;width:119px;font-size:16px;letter-spacing:2px;padding:11px 0}
+#sndBar{position:absolute;right:14px;top:14px;display:flex;gap:8px}
+.snd{width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center}
+.snd svg{width:24px;height:24px}
+.snd .x{display:none}
+.snd.off{opacity:.55}
+.snd.off .x{display:block}
+.prow{display:flex;gap:10px;justify-content:center;margin:0 0 16px}
+.ptog{flex:1;max-width:105px;padding:9px 0;border-radius:999px;font-weight:bold;font-size:15px;letter-spacing:1px;background:#5bb5a3;color:#fff;box-shadow:0 4px 0 #3f9180}
+.ptog.off{background:#e9ddd2;color:#a08572;box-shadow:0 4px 0 #d7c6b6}
 #ver{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:11px;color:#c2a894;letter-spacing:1px}
 
 /* 暫停 */
@@ -201,7 +210,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;tou
         <button class="btn ghost" id="bWall">證書</button>
       </div>
     </div>
-    <div id="ver">v2026.12.08 11:49</div>
+    <div id="sndBar"><button class="snd" id="tMus" aria-label="音樂"><svg viewBox="0 0 24 24"><path d="M9 17V6l10-2v11" fill="none" stroke="#6b4a3a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3" fill="#e8876c"/><circle cx="16.5" cy="15.5" r="3" fill="#e8876c"/><path class="x" d="M3 3L21 21" stroke="#6b4a3a" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="snd" id="tSfx" aria-label="音效"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#e8876c"/><path d="M16 9q2 3 0 6M18.5 6.5q4 5.5 0 11" fill="none" stroke="#6b4a3a" stroke-width="2" stroke-linecap="round"/><path class="x" d="M3 3L21 21" stroke="#6b4a3a" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <div id="ver">v2026.12.08 19:17</div>
   </div>
 
   <!-- ===== 遊戲 ===== -->
@@ -297,6 +307,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;tou
 
   <!-- 暫停 -->
   <div class="modal" id="mPause"><div class="mpanel"><h3>休息一下</h3>
+    <div class="prow"><button class="ptog" id="pMus">音樂 開</button><button class="ptog" id="pSfx">音效 開</button></div>
     <button class="btn" id="pResume">繼續營業</button>
     <button class="btn ghost" id="pQuit">回主頁</button>
     <p style="margin:4px 0 0">回主頁的話，今天的成果不會記錄</p></div></div>
@@ -731,10 +742,10 @@ let curColor=BK, brush=7;
 function buildPalette(){
   const p=$('pal'); p.innerHTML='';
   PAL_ORDER.forEach(i=>{ const c=PAL[i]; const b=document.createElement('button'); b.className='pc'+(i===curColor?' on':'')+(i===WH?' wh':''); b.style.background=c.c; b.setAttribute('aria-label',c.n); b.dataset.i=i;
-    b.addEventListener('pointerdown',e=>{ e.preventDefault(); curColor=i; [...p.children].forEach(x=>x.classList.toggle('on',+x.dataset.i===i)); }); p.appendChild(b); });
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); sfx('color',PAL_ORDER.indexOf(i)); curColor=i; [...p.children].forEach(x=>x.classList.toggle('on',+x.dataset.i===i)); }); p.appendChild(b); });
 }
-$('szS').addEventListener('pointerdown',()=>{ brush=7; $('szS').classList.add('on'); $('szL').classList.remove('on'); });
-$('szL').addEventListener('pointerdown',()=>{ brush=16; $('szL').classList.add('on'); $('szS').classList.remove('on'); });
+$('szS').addEventListener('pointerdown',()=>{ sfx('size',0); brush=7; $('szS').classList.add('on'); $('szL').classList.remove('on'); });
+$('szL').addEventListener('pointerdown',()=>{ sfx('size',1); brush=16; $('szL').classList.add('on'); $('szS').classList.remove('on'); });
 
 /* 畫畫（沒有上一步、沒有橡皮擦） */
 let drawing=null, inked=false;
@@ -742,7 +753,7 @@ function pt(e){ const r=cv.getBoundingClientRect(); return [(e.clientX-r.left)/r
 cv.addEventListener('pointerdown',e=>{
   if(!G||G.phase!=='draw'||G.paused||drawing) return;
   e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-  const [x,y]=pt(e); drawing={id:e.pointerId,x,y};
+  const [x,y]=pt(e); drawing={id:e.pointerId,x,y,dist:0};
   ctx.fillStyle=col(curColor); ctx.beginPath(); ctx.arc(x,y,brush/2,0,Math.PI*2); ctx.fill();
   markInk();
 });
@@ -752,7 +763,7 @@ cv.addEventListener('pointermove',e=>{
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   ctx.strokeStyle=col(curColor); ctx.lineWidth=brush; ctx.lineCap='round'; ctx.lineJoin='round';
   ctx.beginPath(); ctx.moveTo(drawing.x,drawing.y);
-  for(const ev of (evs.length?evs:[e])){ const [x,y]=pt(ev); ctx.lineTo(x,y); drawing.x=x; drawing.y=y; }
+  for(const ev of (evs.length?evs:[e])){ const [x,y]=pt(ev); ctx.lineTo(x,y); drawing.dist+=Math.hypot(x-drawing.x,y-drawing.y); drawing.x=x; drawing.y=y; }
   ctx.stroke();
 });
 const endDraw=e=>{ if(drawing&&e.pointerId===drawing.id) drawing=null; };
@@ -779,9 +790,101 @@ function say(txt,opt={}){
   const nm=G&&G.animal?`<span class="nm">${G.animal.nm} ${G.animal.name}</span>`:'';
   b.innerHTML=nm+(opt.score!=null?`<span class="sc">${opt.score} 分</span>`:'')+txt;
   b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  if(opt.score==null) sfx('pop');
 }
 function hush(){ $('bubble').classList.remove('on'); }
 function banner(t,ms=2600){ const b=$('banner'); b.textContent=t; b.classList.add('on'); clearTimeout(banner.t); banner.t=setTimeout(()=>b.classList.remove('on'),ms); }
+
+/* ================= 聲音（全部用程式合成，不需要音檔） ================= */
+const SND={music:lsGet('portrait-music',true),sfx:lsGet('portrait-sfx',true)};
+let AC=null, master, musG, sfxG, noiseBuf, musTimer=null, musStep=0, musNext=0;
+function audioInit(){
+  if(AC){ if(AC.state==='suspended') AC.resume(); return; }
+  const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+  AC=new C(); master=AC.createGain(); master.gain.value=1.6; master.connect(AC.destination);
+  musG=AC.createGain(); musG.gain.value=SND.music?.2:0; musG.connect(master);
+  sfxG=AC.createGain(); sfxG.gain.value=SND.sfx?.55:0; sfxG.connect(master);
+  noiseBuf=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  musicStart();
+}
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function tone(dst,f,t,dur,vol,type='triangle',glide=0){
+  const o=AC.createOscillator(), g=AC.createGain(); o.type=type; o.frequency.setValueAtTime(f,t);
+  if(glide) o.frequency.exponentialRampToValueAtTime(Math.max(30,f*glide),t+dur);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.008); g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  o.connect(g); g.connect(dst); o.start(t); o.stop(t+dur+.05);
+}
+function pluck(dst,m,t,dur,vol){ tone(dst,mf(m),t,dur,vol,'triangle'); tone(dst,mf(m+12),t,dur*.5,vol*.25,'sine'); }
+function noise(dst,t,dur,vol,freq=4000,type='highpass',sweep=0){
+  const n=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain(); n.buffer=noiseBuf;
+  f.type=type; f.frequency.setValueAtTime(freq,t); if(sweep) f.frequency.exponentialRampToValueAtTime(sweep,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  n.connect(f); f.connect(g); g.connect(dst); n.start(t); n.stop(t+dur+.02);
+}
+/* 背景音樂：音樂盒小圓舞曲（F大調，三拍子） */
+const BPM=132, STEP=60/BPM/2, BAR=6, BARS=8, LOOP=BAR*BARS;
+const MEL=[[0,72],[2,77],[4,76], [6,74],[8,72],[9,70],[10,67], [12,69],[14,74],[16,77], [18,77],[20,74],[22,70],
+           [24,72],[25,74],[26,76],[28,77], [30,79],[32,76],[34,72], [36,74],[38,77],[39,76],[40,74], [42,79],[46,76]];
+const MELMAP={}; MEL.forEach(([st,m])=>MELMAP[st]=m);
+const CH=[[41,[65,69,72]],[48,[64,67,70]],[50,[65,69,74]],[46,[65,70,74]],[41,[65,69,72]],[48,[64,67,72]],[46,[65,70,74]],[48,[64,67,70]]];
+function mbox(m,t,dur,vol){ tone(musG,mf(m),t,dur,vol,'sine'); tone(musG,mf(m)*2,t,dur*.6,vol*.3,'sine'); tone(musG,mf(m)*3,t,dur*.3,vol*.12,'sine'); }
+function musicStep(i,t){
+  const k=i%LOOP, bar=Math.floor(k/BAR), b=k%BAR, ch=CH[bar];
+  if(b===0) tone(musG,mf(ch[0]),t,STEP*2.4,.45,'triangle');
+  if(b===2||b===4) ch[1].forEach(m=>tone(musG,mf(m),t,STEP*1.2,.07,'sine'));
+  const m=MELMAP[k];
+  if(m!=null){ let n=1; while(n<4&&MELMAP[k+n]==null&&(k+n)<LOOP) n++; mbox(m,t,STEP*n*1.6+.2,.22); }
+}
+function musicStart(){
+  if(!AC||musTimer) return;
+  musStep=0; musNext=AC.currentTime+.1;
+  musTimer=setInterval(()=>{ while(musNext<AC.currentTime+.15){ musicStep(musStep++,musNext); musNext+=STEP; } },30);
+}
+function musicLevel(v,sec=.4){ if(!AC) return; const t=AC.currentTime; musG.gain.cancelScheduledValues(t); musG.gain.setValueAtTime(musG.gain.value,t); musG.gain.linearRampToValueAtTime(SND.music?v*.2:0,t+sec); }
+/* 音效 */
+function sfx(name,arg){
+  if(!AC||!SND.sfx) return; const t=AC.currentTime+.01, d=sfxG;
+  switch(name){
+    case 'tap': tone(d,880,t,.08,.25,'sine',1.4); break;
+    case 'color': { const m=[72,74,76,77,79,81,83,84,86,88,89,91,93][arg%13]; tone(d,mf(m),t,.12,.28,'sine'); tone(d,mf(m+12),t+.03,.1,.1,'sine'); break; }
+    case 'size': tone(d,arg?392:660,t,.1,.22,'triangle'); break;
+    case 'brush': noise(d,t,.09,.07,1800,'bandpass',900); break;
+    case 'dab': noise(d,t,.06,.12,2200,'bandpass'); tone(d,300,t,.06,.08,'sine',.6); break;
+    case 'hop': tone(d,260,t,.12,.22,'sine',2.2); break;
+    case 'pop': tone(d,620,t,.07,.18,'sine',1.6); tone(d,940,t+.04,.06,.1,'sine'); break;
+    case 'submit': [79,84,88].forEach((m,i)=>tone(d,mf(m),t+i*.06,.18,.2,'triangle')); noise(d,t,.25,.05,6000); break;
+    case 'good': [72,76,79,84,88].forEach((m,i)=>pluck(d,m,t+.25+i*.08,.35,.28)); tone(d,mf(96),t+.7,.6,.08,'sine'); break;
+    case 'ok': [72,76,79].forEach((m,i)=>pluck(d,m,t+.25+i*.1,.3,.26)); break;
+    case 'bad': tone(d,mf(67),t+.25,.28,.22,'triangle',.85); tone(d,mf(62),t+.55,.5,.22,'triangle',.8); break;
+    case 'rip': noise(d,t,.35,.22,600,'bandpass',3500); break;
+    case 'tick': tone(d,1400,t,.05,.18,'square'); break;
+    case 'warn': [84,79,84].forEach((m,i)=>tone(d,mf(m),t+i*.16,.4,.18,'sine')); break;
+    case 'night': [79,76,72,67,64,60].forEach((m,i)=>pluck(d,m,t+i*.22,.6,.22)); break;
+    case 'fanfare': [[72,0],[76,.12],[79,.24],[84,.36],[79,.52],[84,.64]].forEach(([m,o])=>pluck(d,m,t+o,.45,.26)); [60,64,67].forEach(m=>tone(d,mf(m),t+.64,1,.1,'triangle')); break;
+    case 'sparkle': for(let i=0;i<6;i++) tone(d,mf(88+[0,4,7,12,7,16][i]),t+i*.07,.3,.1,'sine'); break;
+  }
+}
+function setSnd(k,v){
+  SND[k]=v; lsSet('portrait-'+k,v);
+  if(AC){ if(k==='music') musicLevel(G&&G.paused?.4:1,.2); else sfxG.gain.value=v?.55:0; }
+  paintSnd();
+}
+function paintSnd(){
+  $('tMus').classList.toggle('off',!SND.music); $('tSfx').classList.toggle('off',!SND.sfx);
+  $('pMus').classList.toggle('off',!SND.music); $('pMus').textContent='音樂 '+(SND.music?'開':'關');
+  $('pSfx').classList.toggle('off',!SND.sfx); $('pSfx').textContent='音效 '+(SND.sfx?'開':'關');
+}
+$('tMus').onclick=()=>setSnd('music',!SND.music);
+$('tSfx').onclick=()=>{ setSnd('sfx',!SND.sfx); sfx('tap'); };
+$('pMus').onclick=()=>setSnd('music',!SND.music);
+$('pSfx').onclick=()=>{ setSnd('sfx',!SND.sfx); sfx('tap'); };
+document.addEventListener('pointerdown',e=>{
+  audioInit();
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.classList.contains('pc')||b.classList.contains('sz')||b.id==='submit'||b.classList.contains('snd')||b.classList.contains('ptog')) return;
+  sfx('tap');
+},true);
+document.addEventListener('visibilitychange',()=>{ if(!AC) return; if(document.hidden) AC.suspend(); else AC.resume(); });
 
 /* ================= 遊戲流程 ================= */
 const DAY_SEC=240;           // 一整天 = 4 分鐘（9:00–17:00）
@@ -793,7 +896,7 @@ function startDay(mode){
   G={mode,min:0,phase:'idle',pt:0,animal:null,ax:-200,mood:'normal',drawT:0,chatT:0,waitSaid:false,lateSaid:false,
      warned:false,closing:false,closeT:0,list:[],total:0,paused:false,blinkT:2,blink:0,resT:0};
   clearPaper(); $('paper').classList.remove('tear'); $('stamp').classList.remove('on');
-  $('night').classList.remove('on'); $('clockTxt').classList.remove('late');
+  $('night').classList.remove('on'); $('clockTxt').classList.remove('late'); musicLevel(1,.5);
   $('timer').classList.toggle('on',mode==='timed'); $('timer').classList.remove('hurry');
   $('submit').textContent='交出畫作'; $('submit').classList.remove('next'); $('submit').disabled=true;
   hush(); updStat(); show('sGame'); layout(); paintSky(0); updClock();
@@ -805,7 +908,7 @@ function nextAnimal(){
   clearPaper(); $('paper').classList.remove('tear'); $('stamp').classList.remove('on');
   $('submit').textContent='交出畫作'; $('submit').classList.remove('next'); $('submit').disabled=true;
   $('gEl').setAttribute('rx',TR*(G.animal.sp==='frog'?1.15:1.05)); $('gEl').setAttribute('ry',TR*(G.animal.sp==='frog'?.88:1));
-  hush(); updTimer();
+  hush(); updTimer(); G.hops=0; G.lastTick=99;
 }
 function submit(auto){
   if(!G||G.phase!=='draw') return;
@@ -824,6 +927,7 @@ function submit(auto){
   const m=['帽子','眼鏡','領結','假髮','眼睛','耳朵','鬃毛','鼻子','嘴巴','臉頰'].find(x=>r.missing.includes(x));
   if(r.score<85&&m) c+=`<br>我的${m}呢？`;
   say(c,{score:r.score});
+  sfx('submit'); sfx(r.score>=70?'good':r.score>=40?'ok':'bad');
   $('stampN').textContent=r.score; $('stamp').classList.add('on');
   G.phase='result'; G.resT=0;
   $('submit').disabled=true; $('submit').textContent='下一位'; $('submit').classList.add('next');
@@ -842,7 +946,7 @@ function thumbURL(w,type='image/jpeg'){
 }
 function leave(){
   if(!G||G.phase!=='result'||G.closing) return;
-  G.phase='leave'; G.pt=0; hush(); $('submit').disabled=true;
+  G.phase='leave'; G.pt=0; hush(); $('submit').disabled=true; sfx('rip');
   $('paper').classList.add('tear');
 }
 $('submit').addEventListener('click',()=>{
@@ -878,7 +982,7 @@ function tick(dt){
   if(!G.closing){
     G.min+=dt*GMIN_PER_SEC;
     paintSky(G.min/480); updClock();
-    if(G.min>=450&&!G.warned){ G.warned=true; banner('快要收攤囉，加油'); $('clockTxt').classList.add('late'); }
+    if(G.min>=450&&!G.warned){ G.warned=true; banner('快要收攤囉，加油'); sfx('warn'); $('clockTxt').classList.add('late'); }
     if(G.min>=480){ startClosing(); return; }
   }else{
     G.closeT+=dt;
@@ -888,6 +992,7 @@ function tick(dt){
   G.pt+=dt;
   if(G.phase==='arrive'){
     G.ax=-160+Math.min(1,G.pt/1.4)*310;
+    if(G.pt<1.4&&G.pt>=G.hops*Math.PI/9){ G.hops++; sfx('hop'); }
     if(G.pt>=1.6){ G.ax=150; G.phase='draw'; say(pick(GREET)); G.chatT=5+Math.random()*3; }
   }else if(G.phase==='draw'){
     G.drawT+=dt; G.chatT-=dt;
@@ -899,7 +1004,11 @@ function tick(dt){
       else line=pick(CHAT);
       say(line); G.chatT=6+Math.random()*3;
     }
-    if(G.mode==='timed'){ updTimer(); if(G.drawT>=TIMED_LIMIT) submit('time'); }
+    if(G.mode==='timed'){
+      updTimer();
+      const left=Math.ceil(TIMED_LIMIT-G.drawT); if(left<=5&&left>0&&left<G.lastTick){ G.lastTick=left; sfx('tick'); }
+      if(G.drawT>=TIMED_LIMIT) submit('time');
+    }
   }else if(G.phase==='result'){
     G.resT+=dt; if(G.resT>=(G.resultEmpty?2.2:4)) leave();
   }else if(G.phase==='leave'){
@@ -913,13 +1022,13 @@ function startClosing(){
   if(G.phase==='draw'&&inked){
     G.closing=false; submit('close'); G.closing=true;
     $('submit').disabled=true;
-    setTimeout(()=>{ if(G&&G.closing){ G.mood='normal'; say('天黑了，該回家了'); $('night').classList.add('on'); } },2600);
+    setTimeout(()=>{ if(G&&G.closing){ G.mood='normal'; say('天黑了，該回家了'); $('night').classList.add('on'); sfx('night'); musicLevel(.35,1.2); } },2600);
     G.closeAt=5.8;
   }else{
     if(G.phase==='arrive'||G.phase==='leave'){ G.ax=150; }
     if(G.phase!=='result') G.mood='normal';
     G.phase='closed';
-    say('天黑了，該回家了'); $('night').classList.add('on');
+    say('天黑了，該回家了'); $('night').classList.add('on'); sfx('night'); musicLevel(.35,1.2);
     G.closeAt=3.8;
   }
 }
@@ -964,7 +1073,7 @@ function endDay(){
   if(!n) gal.innerHTML='<div class="empty" style="grid-column:1/-1">今天沒有完成的畫作</div>';
   G.list.forEach(p=>{ const d=document.createElement('div'); d.className='th'; d.innerHTML=`<img src="${p.img}" alt=""><div><b>${p.score}</b> 分</div>`; gal.appendChild(d); });
   lastMode=mode;
-  show('sSum');
+  show('sSum'); musicLevel(1,1.5); if(n) setTimeout(()=>sfx('fanfare'),200);
 }
 let lastMode='casual';
 
@@ -1022,7 +1131,7 @@ function showCert(k,back){
   }
   $('cBody').innerHTML=body;
   $('cDate').innerHTML='玫瑰金似顏繪<br>'+info.date;
-  show('sCert'); paintSplats(k);
+  show('sCert'); paintSplats(k); sfx('sparkle');
 }
 $('cName').addEventListener('input',e=>lsSet('portrait-name',e.target.value));
 
@@ -1079,10 +1188,10 @@ $('boardBack').onclick=()=>show('sTitle');
 $('wallBack').onclick=()=>show('sTitle');
 $('sumAgain').onclick=()=>startDay(lastMode);
 $('sumHome').onclick=()=>{ G=null; show('sTitle'); };
-function pause(on){ if(!G||G.phase==='done') return; G.paused=on; drawing=null; $('mPause').classList.toggle('on',on); if(!on) lastT=performance.now(); }
+function pause(on){ if(!G||G.phase==='done') return; G.paused=on; drawing=null; $('mPause').classList.toggle('on',on); if(!on) lastT=performance.now(); musicLevel(on?.4:1,.3); paintSnd(); }
 $('menuBtn').onclick=()=>pause(true);
 $('pResume').onclick=()=>pause(false);
-$('pQuit').onclick=()=>{ $('mPause').classList.remove('on'); G=null; show('sTitle'); };
+$('pQuit').onclick=()=>{ $('mPause').classList.remove('on'); G=null; show('sTitle'); musicLevel(1,.3); };
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&G&&$('sGame').classList.contains('on')&&!G.closing) pause(true); });
 
 /* ================= 主頁插圖 ================= */
@@ -1108,7 +1217,7 @@ function drawHero(){
 }
 
 /* ================= 開始 ================= */
-buildScene(); buildPalette();
+buildScene(); buildPalette(); paintSnd();
 layout(); drawHero();
 window.addEventListener('resize',()=>{ layout(); drawHero(); });
 window.addEventListener('orientationchange',()=>setTimeout(()=>{ layout(); drawHero(); },200));
