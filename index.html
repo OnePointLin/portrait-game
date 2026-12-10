@@ -211,7 +211,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:none;background:none;tou
       </div>
     </div>
     <div id="sndBar"><button class="snd" id="tMus" aria-label="音樂"><svg viewBox="0 0 24 24"><path d="M9 17V6l10-2v11" fill="none" stroke="#6b4a3a" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="3" fill="#e8876c"/><circle cx="16.5" cy="15.5" r="3" fill="#e8876c"/><path class="x" d="M3 3L21 21" stroke="#6b4a3a" stroke-width="2.4" stroke-linecap="round"/></svg></button><button class="snd" id="tSfx" aria-label="音效"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#e8876c"/><path d="M16 9q2 3 0 6M18.5 6.5q4 5.5 0 11" fill="none" stroke="#6b4a3a" stroke-width="2" stroke-linecap="round"/><path class="x" d="M3 3L21 21" stroke="#6b4a3a" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
-    <div id="ver">v2026.12.08 19:17</div>
+    <div id="ver">v2026.12.10 08:49</div>
   </div>
 
   <!-- ===== 遊戲 ===== -->
@@ -796,9 +796,11 @@ function hush(){ $('bubble').classList.remove('on'); }
 function banner(t,ms=2600){ const b=$('banner'); b.textContent=t; b.classList.add('on'); clearTimeout(banner.t); banner.t=setTimeout(()=>b.classList.remove('on'),ms); }
 
 /* ================= 聲音（全部用程式合成，不需要音檔） ================= */
+try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
 const SND={music:lsGet('portrait-music',true),sfx:lsGet('portrait-sfx',true)};
 let AC=null, master, musG, sfxG, noiseBuf, musTimer=null, musStep=0, musNext=0;
 function audioInit(){
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   if(AC){ if(AC.state==='suspended') AC.resume(); return; }
   const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
   AC=new C(); master=AC.createGain(); master.gain.value=1.6; master.connect(AC.destination);
